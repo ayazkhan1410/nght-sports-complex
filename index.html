@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nght Sports Complex | Cricket under lights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --night:#071532; --turf:#1f7a43; --pitch:#d4ae74; --flood:#eef5ff; --ball:#d62839; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { background:var(--night); color:var(--flood); font:400 1.05rem/1.6 Figtree, system-ui, sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  header, main { position:relative; z-index:1; }
+  header { position:fixed; inset:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1.1rem clamp(1.2rem,5vw,4rem); }
+  .brand { font:800 1.05rem Anybody, sans-serif; font-stretch:130%; color:inherit; text-decoration:none; }
+  nav { display:flex; gap:1.5rem; }
+  nav a { color:inherit; text-decoration:none; }
+  nav a:hover { text-decoration:underline; text-underline-offset:.35em; }
+  section { min-height:100vh; min-height:100svh; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:6rem clamp(1.2rem,5vw,4rem); pointer-events:none; }
+  section > * { max-width:30rem; pointer-events:auto; text-shadow:0 1px 14px var(--night), 0 0 4px var(--night); }
+  h1, h2 { font-family:Anybody, sans-serif; line-height:.95; }
+  h1 { font-size:clamp(3rem,9vw,7.5rem); font-weight:900; font-stretch:60%; max-width:9ch; }
+  h2 { font-size:clamp(2.2rem,5vw,3.8rem); font-weight:800; font-stretch:75%; }
+  p { margin-top:1.1rem; }
+  ul { list-style:none; margin-top:1.1rem; }
+  li { padding:.45rem 0; border-bottom:1px solid #eef5ff33; }
+  .btn { display:inline-block; margin-top:1.6rem; padding:.85rem 1.6rem; border:0; border-radius:99px; background:var(--ball); color:#fff; font:600 1rem Figtree, sans-serif; cursor:pointer; text-decoration:none; text-shadow:none; transition:transform .15s; }
+  .btn:hover { transform:translateY(-2px); }
+  a:focus-visible, button:focus-visible { outline:3px solid var(--pitch); outline-offset:3px; }
+  @media (max-width:700px) {
+    nav { gap:.9rem; font-size:.9rem; }
+    .brand { font-size:.85rem; }
+    section { justify-content:flex-end; padding-bottom:3rem; background:linear-gradient(transparent 35%, #071532e6 75%); }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .btn { transition:none; } }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#home">Nght Sports Complex</a>
+  <nav><a href="#ground">Ground</a><a href="#nets">Nets</a><a href="#book">Book</a></nav>
+</header>
+<main>
+  <section id="home">
+    <h1>Cricket after dark</h1>
+    <p>A floodlit ground and practice nets for teams who play when the workday is done.</p>
+    <a class="btn" href="#book">Book a slot</a>
+  </section>
+  <section id="ground">
+    <h2>The ground</h2>
+    <p>Play a full match under four floodlight towers, with seating around the boundary.</p>
+    <ul><li>Night matches and tournaments</li><li>Team and corporate bookings</li><li>Stands for friends and family</li></ul>
+  </section>
+  <section id="nets">
+    <h2>Practice nets</h2>
+    <p>Work on your line, your timing and your footwork between match days.</p>
+    <ul><li>Solo practice</li><li>Team sessions</li><li>Coaching for juniors</li></ul>
+  </section>
+  <section id="play">
+    <h2>Take a wicket</h2>
+    <p>Send one down and watch the stumps fly.</p>
+    <button class="btn" id="bowl" type="button">Bowl a ball</button>
+  </section>
+  <section id="book">
+    <h2>Book your night</h2>
+    <p>Tell us your date, time and team size.</p>
+    <!-- Replace these three placeholders with the real details -->
+    <ul><li>Phone: add number</li><li>Address: add location</li><li>Hours: add opening times</li></ul>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+renderer.domElement.setAttribute('aria-hidden', 'true');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#071532');
+scene.fog = new THREE.Fog('#071532', 90, 220);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 500);
+
+const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: .85, ...extra });
+function add(geo, material, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = !!material.isMeshStandardMaterial;
+  parent.add(m);
+  return m;
+}
+const flat = m => (m.rotation.x = -Math.PI / 2, m);
+
+// Outfield: cross-cut mowing pattern, grain and wear
+const c = document.createElement('canvas');
+c.width = c.height = 2048;
+const g = c.getContext('2d');
+const BAND = 2048 / 18;
+for (let i = 0; i < 18; i++) { g.fillStyle = i % 2 ? '#286f34' : '#33823d'; g.fillRect(i * BAND, 0, BAND + 1, 2048); }
+g.fillStyle = '#ffffff0b';
+for (let i = 0; i < 18; i += 2) g.fillRect(0, i * BAND, 2048, BAND);
+function speckle(ctx, w, h, count, colors, sw, sh) {
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(Math.random() * w, Math.random() * h, sw, sh);
+  }
+}
+speckle(g, 2048, 2048, 260000, ['#d6f59a1c', '#00000030', '#7fbf4a24', '#10300f38'], 2, 6);
+for (let i = 0; i < 260; i++) {
+  const x = Math.random() * 2048, y = Math.random() * 2048, r = 15 + Math.random() * 70;
+  const patch = g.createRadialGradient(x, y, 0, x, y, r);
+  patch.addColorStop(0, i % 3 ? '#8a7a3018' : '#0a2a1022');
+  patch.addColorStop(1, '#00000000');
+  g.fillStyle = patch;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+const turf = new THREE.CanvasTexture(c);
+turf.anisotropy = 16;
+turf.colorSpace = THREE.SRGBColorSpace;
+flat(add(new THREE.CircleGeometry(34, 128), mat('#ffffff', { map: turf, bumpMap: turf, bumpScale: .6, roughness: .95 })));
+flat(add(new THREE.CircleGeometry(120, 64), mat('#0b2236'), 0, -.05));
+
+// Real blades around the square, so close views are not a flat texture
+const blades = new THREE.InstancedMesh(new THREE.ConeGeometry(.018, .13, 3), mat('#ffffff'), 45000);
+const tuft = new THREE.Object3D(), tint = new THREE.Color();
+for (let i = 0; i < blades.count; i++) {
+  let x, z;
+  do {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 18;
+    x = Math.cos(a) * r; z = Math.sin(a) * r;
+  } while (Math.abs(x) < 1.75 && Math.abs(z) < 10.7);
+  tuft.position.set(x, .04, z);
+  tuft.rotation.set(Math.random() * .5 - .25, 0, Math.random() * .5 - .25);
+  tuft.scale.setScalar(.6 + Math.random() * .8);
+  tuft.updateMatrix();
+  blades.setMatrixAt(i, tuft.matrix);
+  blades.setColorAt(i, tint.setHSL(.29 + Math.random() * .04, .55, .2 + Math.random() * .12));
+}
+blades.receiveShadow = true;
+scene.add(blades);
+
+// Sky that lightens toward the city glow at the horizon
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying float h; void main(){ vec3 c = mix(vec3(.055, .085, .17), vec3(.003, .008, .028), smoothstep(0., .5, h)); gl_FragColor = vec4(c, 1.); }',
+})));
+const rope = flat(add(new THREE.TorusGeometry(31, .18, 8, 160), mat('#eef5ff'), 0, .18));
+const ring = flat(add(new THREE.RingGeometry(14, 14.15, 96), new THREE.MeshBasicMaterial({ color: '#cfe3d4' }), 0, .02));
+
+// Pitch and creases
+function canvasTexture(w, h, draw) {
+  const el = document.createElement('canvas');
+  el.width = w; el.height = h;
+  draw(el.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(el);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+const soil = canvasTexture(128, 840, (x, w, h) => {
+  x.fillStyle = '#d4ae74'; x.fillRect(0, 0, w, h);
+  speckle(x, w, h, 5000, ['#8a693b40', '#f3d9a640', '#6b4f2a30'], 2, 2);
+  for (const y of [110, h - 110, 250, h - 250]) x.fillStyle = '#7a5a3040', x.beginPath(), x.ellipse(w / 2, y, 30, 55, 0, 0, 7), x.fill();
+});
+flat(add(new THREE.PlaneGeometry(3.2, 21), mat('#ffffff', { map: soil }), 0, .03));
+const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+for (const z of [-8.8, -7.6, 7.6, 8.8]) flat(add(new THREE.PlaneGeometry(3.2, .08), white, 0, .04, z));
+
+// Stumps, to scale with the players
+const wood = mat('#e8cd94', { emissive: '#2e2208', roughness: .5 });
+function wicket(z) {
+  const parts = [];
+  for (const x of [-.15, 0, .15]) parts.push(add(new THREE.CylinderGeometry(.033, .033, 1.05, 12), wood, x, .525, z));
+  for (const x of [-.075, .075]) parts.push(add(new THREE.CylinderGeometry(.022, .022, .15, 8).rotateZ(Math.PI / 2), wood, x, 1.07, z));
+  for (const p of parts) p.userData.home = p.position.clone();
+  return parts;
+}
+wicket(8.8);
+const target = wicket(-8.8);
+
+// Ball with a stitched seam
+const ball = add(new THREE.SphereGeometry(.12, 32, 24), mat('#b3121f', { emissive: '#3a060a', roughness: .3 }), 0, .3, 8);
+for (const dy of [-.014, .014]) add(new THREE.TorusGeometry(.12, .004, 6, 48), white, 0, 0, dy, ball);
+
+// Stands: instanced seats, leaving a gap on the nets side
+const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(.7, .6, .7), mat('#ffffff'), 1000);
+const dummy = new THREE.Object3D(), color = new THREE.Color();
+let n = 0;
+for (let row = 0; row < 5; row++) for (let i = 0; i < 200; i++) {
+  const a = i / 200 * Math.PI * 2;
+  if (Math.abs(a - Math.PI / 2) < .5) continue;
+  const r = 35.5 + row * 1.3;
+  dummy.position.set(Math.sin(a) * r, .4 + row * .75, Math.cos(a) * r);
+  dummy.rotation.y = a;
+  dummy.updateMatrix();
+  seats.setMatrixAt(n, dummy.matrix);
+  seats.setColorAt(n++, color.set(['#1c3f86', '#2456b0', '#eef5ff', '#d62839'][Math.random() < .06 ? 2 + (i & 1) : i % 40 < 20 ? 0 : 1]));
+}
+seats.count = n;
+scene.add(seats);
+
+// Floodlight towers with soft light beams
+const lamp = new THREE.MeshBasicMaterial({ color: '#10182c', fog: false });
+const beam = new THREE.MeshBasicMaterial({ color: '#9fc4ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+const lights = [];
+for (const [x, z] of [[-31, -31], [31, -31], [-31, 31], [31, 31]]) {
+  add(new THREE.CylinderGeometry(.25, .55, 22, 8), mat('#7f8ca8'), x, 11, z);
+  const head = new THREE.Group();
+  head.position.set(x, 23, z);
+  scene.add(head);
+  head.lookAt(0, 0, 0);
+  add(new THREE.BoxGeometry(5.4, 3.2, .4), mat('#27324d'), 0, 0, 0, head);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) add(new THREE.CircleGeometry(.4, 16), lamp, i - 2, j - 1, .22, head);
+  const from = new THREE.Vector3(x, 23, z), len = from.length();
+  const cone = add(new THREE.ConeGeometry(9, len, 32, 1, true), beam);
+  cone.position.copy(from).multiplyScalar(.5);
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), from.clone().normalize());
+  for (let y = 2; y < 21; y += 2.4) add(new THREE.TorusGeometry(.62 - y * .015, .06, 4, 4), mat('#aab6d0'), x, y, z).rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(3, .2, 1.6), mat('#3a4666'), x, 20.8, z);
+  const light = new THREE.DirectionalLight('#eef5ff', 0);
+  light.position.copy(from);
+  // two shadow-casting towers are enough for crossed player shadows
+  if (lights.length === 0 || lights.length === 3) {
+    light.castShadow = true;
+    light.shadow.mapSize.set(1024, 1024);
+    Object.assign(light.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 120 });
+    light.shadow.bias = -.0005;
+    light.shadow.normalBias = .03;
+  }
+  scene.add(light);
+  lights.push(light);
+}
+const sky = new THREE.HemisphereLight('#4a66a8', '#06101f', .7);
+scene.add(sky);
+
+// Practice nets
+const net = new THREE.LineBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: .35 });
+function panel(w, h, x, y, z, rx = 0, ry = 0) {
+  const pts = [];
+  for (let u = 0; u <= w + .01; u += .5) pts.push(u - w / 2, -h / 2, 0, u - w / 2, h / 2, 0);
+  for (let v = 0; v <= h + .01; v += .5) pts.push(-w / 2, v - h / 2, 0, w / 2, v - h / 2, 0);
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const lines = new THREE.LineSegments(geo, net);
+  lines.position.set(x, y, z);
+  lines.rotation.set(rx, ry, 0);
+  scene.add(lines);
+}
+for (const x of [41, 45.5, 50]) {
+  panel(16, 4, x - 2.25, 2, 0, 0, Math.PI / 2);
+  if (x < 50) {
+    flat(add(new THREE.PlaneGeometry(3, 15), mat('#d4ae74'), x, .03, 0));
+    panel(4.5, 4, x, 2, -8);
+    panel(4.5, 16, x, 4, 0, Math.PI / 2);
+    for (const dx of [-.28, 0, .28]) add(new THREE.CylinderGeometry(.06, .06, 1.6, 8), wood, x + dx, .8, -6.5);
+  }
+}
+panel(16, 4, 47.75 + 2.25, 2, 0, 0, Math.PI / 2);
+
+// Stars
+const starPts = [];
+for (let i = 0; i < 500; i++) {
+  const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 80;
+  starPts.push(Math.cos(a) * r, 25 + Math.random() * 110, Math.sin(a) * r);
+}
+scene.add(new THREE.Points(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3)),
+  new THREE.PointsMaterial({ color: '#dce8ff', size: .6, fog: false })));
+
+// ---- Ground details ----
+const inStandGap = a => Math.abs(a - Math.PI / 2) < .5;
+const rand = (a, b) => a + Math.random() * (b - a);
+const at = (a, r, y = 0) => new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
+function instances(geo, material, list) {
+  const mesh = new THREE.InstancedMesh(geo, material, list.length);
+  list.forEach((it, i) => {
+    dummy.position.copy(it.p);
+    dummy.rotation.set(0, it.ry || 0, 0);
+    dummy.scale.set(...(it.s || [1, 1, 1]));
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    if (it.c) mesh.setColorAt(i, color.set(it.c));
+  });
+  scene.add(mesh);
+  return mesh;
+}
+const pick = list => list[Math.random() * list.length | 0];
+
+// Concrete tiers, aisles and a roof over the far stand
+for (let row = 0; row < 5; row++) {
+  const tier = add(new THREE.CylinderGeometry(36.1 + row * 1.3, 36.1 + row * 1.3, .2 + row * .75, 128, 1, true, Math.PI / 2 + .5, Math.PI * 2 - 1),
+    mat('#39435c', { side: THREE.DoubleSide }), 0, (.2 + row * .75) / 2);
+  tier.castShadow = false;
+}
+const roofArc = [Math.PI - .95, 1.9];
+add(new THREE.CylinderGeometry(42.4, 39, .3, 64, 1, true, ...roofArc), mat('#dfe7f5', { side: THREE.DoubleSide }), 0, 7.3).castShadow = false;
+add(new THREE.CylinderGeometry(42.6, 42.6, 7.4, 64, 1, true, ...roofArc), mat('#1d2948', { side: THREE.DoubleSide }), 0, 3.6);
+for (let i = 0; i <= 10; i++) add(new THREE.CylinderGeometry(.12, .12, 7.4, 6), mat('#9aa6c0'), ...at(roofArc[0] + i * roofArc[1] / 10, 42.2, 3.7).toArray());
+
+// Crowd
+const people = [];
+for (let row = 0; row < 5; row++) for (let i = 0; i < 200; i++) {
+  const a = i / 200 * Math.PI * 2;
+  if (inStandGap(a) || Math.random() > .55) continue;
+  people.push({ p: at(a, 35.5 + row * 1.3, 1 + row * .75), c: pick(['#e8eefc', '#d62839', '#f2b134', '#2e8bc0', '#7a5cc9', '#1f9d67']), phase: rand(0, 6.3) });
+}
+const bodies = instances(new THREE.CapsuleGeometry(.22, .3, 3, 8), mat('#ffffff'), people);
+const heads = instances(new THREE.SphereGeometry(.17, 8, 6), mat('#c99a72'), people.map(q => ({ p: q.p.clone().setY(q.p.y + .55) })));
+function crowd(now, cheer) {
+  people.forEach((q, i) => {
+    const jump = cheer * Math.abs(Math.sin(now / 130 + q.phase)) * .6 + Math.sin(now / 600 + q.phase) * .03;
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.position.copy(q.p).y += jump; dummy.updateMatrix(); bodies.setMatrixAt(i, dummy.matrix);
+    dummy.position.y += .55; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix);
+  });
+  bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+}
+
+// Boundary boards and sight screens
+const boardText = (text, bg) => new THREE.MeshBasicMaterial({ map: canvasTexture(512, 80, (x, w, h) => {
+  x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#fff'; x.font = '800 40px Anybody, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, w / 2, h / 2, w - 30);
+}) });
+await Promise.race([document.fonts.load('800 40px Anybody'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+const boards = [boardText('NGHT SPORTS COMPLEX', '#123a8f'), boardText('CRICKET AFTER DARK', '#b51f31'), boardText('BOOK YOUR NIGHT', '#0d6b4a')];
+for (let i = 0; i < 36; i++) {
+  const a = i / 36 * Math.PI * 2;
+  if (Math.abs(Math.sin(a)) < .12) continue;
+  add(new THREE.PlaneGeometry(5.2, .9), boards[i % 3], ...at(a, 32.8, .55).toArray()).rotation.y = a + Math.PI;
+}
+for (const z of [-33.6, 33.6]) add(new THREE.BoxGeometry(7, 3.4, .2), mat('#f4f7ff'), 0, 2, z);
+
+// Pavilion with lit windows
+add(new THREE.BoxGeometry(22, 11, 6), mat('#24345e'), 0, 5.5, -48);
+add(new THREE.BoxGeometry(24, .6, 8), mat('#e3e9f6'), 0, 11.3, -47.5);
+const glow = new THREE.MeshBasicMaterial({ color: '#ffd9a0' });
+for (let i = -4; i <= 4; i++) for (const y of [8.6, 10]) add(new THREE.PlaneGeometry(1.5, .9), glow, i * 2.3, y, -44.95);
+
+// Scoreboard
+let wickets = 0;
+const scoreCanvas = document.createElement('canvas');
+scoreCanvas.width = 512; scoreCanvas.height = 256;
+const scoreTex = new THREE.CanvasTexture(scoreCanvas);
+scoreTex.colorSpace = THREE.SRGBColorSpace;
+function drawScore() {
+  const x = scoreCanvas.getContext('2d');
+  x.fillStyle = '#050a14'; x.fillRect(0, 0, 512, 256);
+  x.textAlign = 'center';
+  x.fillStyle = '#eef5ff'; x.font = '800 52px Anybody, sans-serif'; x.fillText('WICKETS', 256, 80);
+  x.fillStyle = '#ffc247'; x.font = '900 140px Anybody, sans-serif'; x.fillText(wickets, 256, 215);
+  scoreTex.needsUpdate = true;
+}
+drawScore();
+const board = new THREE.Group();
+board.position.set(-24, 0, -42);
+board.rotation.y = Math.atan2(24, 42);
+scene.add(board);
+add(new THREE.BoxGeometry(11, 6, .6), mat('#1b2338'), 0, 11, 0, board);
+add(new THREE.PlaneGeometry(10, 5), new THREE.MeshBasicMaterial({ map: scoreTex }), 0, 11, .32, board);
+for (const x of [-4, 4]) add(new THREE.BoxGeometry(.4, 8, .4), mat('#5c6884'), x, 4, 0, board);
+
+// Trees, skyline and moon for distance
+const trunks = [], leaves = [];
+for (let i = 0; i < 220; i++) {
+  const a = rand(0, Math.PI * 2), p = at(a, rand(55, 85));
+  if ((p.x > 34 && Math.abs(p.z) < 26) || (p.z > 40 && Math.abs(p.x) < 14) || (Math.abs(p.x) < 14 && p.z < -40)) continue;
+  const s = rand(.7, 1.3);
+  trunks.push({ p: p.clone().setY(s), s: [s, s, s] });
+  leaves.push({ p: p.clone().setY(3.4 * s), s: [s, s, s], c: pick(['#12402f', '#175038', '#0e3428']) });
+}
+instances(new THREE.CylinderGeometry(.2, .3, 2, 6), mat('#4a3626'), trunks);
+instances(new THREE.IcosahedronGeometry(1.8, 1), mat('#ffffff', { flatShading: true }), leaves);
+const windows = canvasTexture(64, 128, x => {
+  x.fillStyle = '#0c1430'; x.fillRect(0, 0, 64, 128);
+  for (let y = 6; y < 122; y += 10) for (let u = 6; u < 58; u += 12) if (Math.random() < .35) { x.fillStyle = pick(['#ffd58a', '#9fc4ff']); x.fillRect(u, y, 5, 5); }
+});
+const towers = [];
+for (let i = 0; i < 130; i++) {
+  const h = rand(6, 30);
+  towers.push({ p: at(rand(0, Math.PI * 2), rand(100, 150), h / 2), ry: rand(0, 3), s: [rand(5, 10), h, rand(5, 10)] });
+}
+instances(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: windows }), towers);
+add(new THREE.SphereGeometry(5, 32, 16), new THREE.MeshBasicMaterial({ color: '#f3f0dc', fog: false }), -90, 75, -160);
+
+// Dust drifting in the light
+const dustPts = [];
+for (let i = 0; i < 700; i++) dustPts.push(rand(-35, 35), rand(1, 22), rand(-35, 35));
+const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dustPts, 3)),
+  new THREE.PointsMaterial({ color: '#cfe0ff', size: .09, transparent: true, opacity: .6 }));
+scene.add(dust);
+
+// ---- Players ----
+const skin = mat('#b9825c', { roughness: .6 }), whites = mat('#eef1f7'), blue = mat('#1f4fa8'), red = mat('#c22031'), dark = mat('#1a2036');
+const shoe = mat('#e9ecf2', { roughness: .4 }), padMat = mat('#f6f4ec', { roughness: .6 }), hair = mat('#1c1410');
+const steel = mat('#b8c2d4', { metalness: .8, roughness: .3 });
+function group(parent, x = 0, y = 0, z = 0) {
+  const node = new THREE.Group();
+  node.position.set(x, y, z);
+  parent.add(node);
+  return node;
+}
+// tapered segment hanging from a joint, rounded at both ends
+function segment(joint, len, top, bottom, material) {
+  add(new THREE.CylinderGeometry(top, bottom, len, 12), material, 0, -len / 2, 0, joint);
+  add(new THREE.SphereGeometry(top, 12, 8), material, 0, 0, 0, joint);
+  add(new THREE.SphereGeometry(bottom, 12, 8), material, 0, -len, 0, joint);
+}
+const torso = new THREE.LatheGeometry([[0, 0], [.2, .02], [.19, .2], [.23, .42], [.28, .56], [.24, .66], [.1, .72], [0, .73]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+const numberPatch = (n) => new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(64, 64, x => {
+  x.fillStyle = '#fff'; x.font = '800 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 32, 34);
+}) });
+let squadNumber = 0;
+function player(shirt, trousers, x, z, face, { batting = false } = {}) {
+  const root = group(scene, x, 0, z);
+  root.rotation.y = face ?? Math.atan2(-x, -z);
+  const legs = [], knees = [], arms = [], elbows = [], hands = [];
+  for (const side of [-1, 1]) {
+    const hip = group(root, side * .12, 1.03);
+    segment(hip, .46, .13, .095, trousers);
+    const knee = group(hip, 0, -.46);
+    segment(knee, .46, .095, .065, trousers);
+    add(new THREE.CapsuleGeometry(.075, .17, 4, 10).rotateX(Math.PI / 2), shoe, 0, -.5, .07, knee);
+    if (batting) {
+      add(new THREE.CapsuleGeometry(.12, .48, 4, 12).scale(1, 1, .6), padMat, 0, -.2, .07, knee);
+      for (const dx of [-.05, .05]) add(new THREE.BoxGeometry(.012, .55, .015), trousers, dx, -.2, .148, knee);
+    }
+    legs.push(hip); knees.push(knee);
+
+    const shoulder = group(root, side * .33, 1.6);
+    segment(shoulder, .33, .09, .065, shirt);
+    const elbow = group(shoulder, 0, -.33);
+    segment(elbow, .3, .062, .043, skin);
+    const hand = group(elbow, 0, -.36);
+    add(new THREE.SphereGeometry(batting ? .085 : .058, 12, 8), batting ? padMat : skin, 0, 0, 0, hand);
+    arms.push(shoulder); elbows.push(elbow); hands.push(hand);
+  }
+  add(torso.clone().scale(1.08, 1, .72), shirt, 0, .98, 0, root);
+  add(new THREE.CylinderGeometry(.205, .2, .07, 20).scale(1, 1, .75), dark, 0, 1.03, 0, root);
+  const patch = numberPatch(++squadNumber);
+  add(new THREE.PlaneGeometry(.26, .26), patch, 0, 1.46, -.205, root).rotation.y = Math.PI;
+  add(new THREE.CylinderGeometry(.065, .075, .14, 12), skin, 0, 1.74, 0, root);
+  const head = group(root, 0, 1.92);
+  add(new THREE.SphereGeometry(.145, 24, 18).scale(.95, 1.12, 1), skin, 0, 0, 0, head);
+  add(new THREE.SphereGeometry(.03, 8, 6), skin, 0, -.02, .148, head);
+  for (const side of [-1, 1]) {
+    add(new THREE.SphereGeometry(.016, 8, 6), hair, side * .052, .025, .135, head);
+    add(new THREE.SphereGeometry(.033, 8, 6), skin, side * .14, 0, 0, head);
+  }
+  add(new THREE.SphereGeometry(.152, 24, 12, 0, Math.PI * 2, 0, Math.PI * .62), hair, 0, .012, -.018, head);
+  const crown = batting ? .185 : .158;
+  add(new THREE.SphereGeometry(crown, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirt, 0, .065, 0, head);
+  add(new THREE.CylinderGeometry(.11, .11, .018, 20).scale(1, 1, .8), shirt, 0, .072, .15, head);
+  if (batting) {
+    for (const y of [-.02, -.075, -.125]) add(new THREE.TorusGeometry(.17, .008, 6, 20, Math.PI).rotateX(Math.PI / 2), steel, 0, y, .02, head);
+    for (const side of [-1, 1]) add(new THREE.SphereGeometry(.07, 12, 8).scale(.5, 1.3, 1), shirt, side * .16, -.02, -.02, head);
+  }
+  return { root, legs, knees, arms, elbows, hands };
+}
+function makeBat(owner) {
+  const bat = group(owner.hands[1]);
+  add(new THREE.CylinderGeometry(.028, .028, .3, 10), dark, 0, -.1, 0, bat);
+  add(new THREE.BoxGeometry(.13, .68, .05), wood, 0, -.58, 0, bat);
+  add(new THREE.CylinderGeometry(.04, .04, .66, 3).rotateY(Math.PI), wood, 0, -.58, -.035, bat);
+  return bat;
+}
+// slight crouch, weight forward: the ready position
+function ready(who, bend) {
+  who.legs.forEach(l => l.rotation.x = -bend);
+  who.knees.forEach(k => k.rotation.x = bend * 2);
+  who.root.position.y = -(1 - Math.cos(bend)) * .92;
+  return who;
+}
+const fielders = [[-9, -12], [9, -14], [-20, -4], [19, 4], [-14, 17], [13, 20], [2, -25], [-3, 27], [24, -14]]
+  .map(([x, z]) => player(blue, blue, x, z));
+fielders.forEach(f => { ready(f, .18); f.base = f.root.position.y; f.elbows.forEach(e => e.rotation.x = -.5); });
+const keeper = ready(player(blue, blue, 0, -11.4, 0, { batting: true }), 1.05);
+keeper.arms.forEach(a => a.rotation.x = -1);
+const umpire = player(dark, dark, -1.5, 10.6, Math.PI);
+umpire.arms.forEach((a, i) => a.rotation.x = .35);
+const batter = ready(player(red, whites, -.75, -7.9, .7, { batting: true }), .3);
+batter.arms.forEach((a, i) => { a.rotation.x = -.45; a.rotation.z = i ? -.35 : .45; });
+batter.elbows.forEach(e => e.rotation.x = -.5);
+makeBat(batter);
+const runner = ready(player(red, whites, 1.3, 7.8, Math.PI, { batting: true }), .1);
+makeBat(runner);
+const bowler = player(blue, blue, .7, 17, Math.PI);
+const RUNUP = 1.4;
+
+// One camera view per section: [position, look-at]
+const views = [
+  [[0, 30, 70], [0, 6, 0]],
+  [[-46, 24, 30], [0, 2, 0]],
+  [[62, 11, 17], [45, 1, -1]],
+  [[3.2, 2.7, -1.5], [0, .9, -8.4]],
+  [[0, 62, 66], [0, 0, 0]],
+].map(v => v.map(p => new THREE.Vector3(...p)));
+const sections = [...document.querySelectorAll('section')];
+const pos = new THREE.Vector3(), look = new THREE.Vector3(), aim = new THREE.Vector3();
+
+function viewAt() {
+  let i = 0;
+  while (i < sections.length - 2 && scrollY >= sections[i + 1].offsetTop) i++;
+  const from = sections[i].offsetTop, to = sections[i + 1].offsetTop;
+  const t = THREE.MathUtils.smoothstep((scrollY - from) / (to - from), 0, 1);
+  pos.lerpVectors(views[i][0], views[i + 1][0], t);
+  aim.lerpVectors(views[i][1], views[i + 1][1], t);
+}
+
+// Bowled ball
+let start = -1, counted = true;
+const bowlButton = document.getElementById('bowl');
+bowlButton.addEventListener('click', () => {
+  if (start >= 0 && !counted) return;
+  counted = false;
+  for (const p of target) { p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); }
+  start = performance.now();
+  bowlButton.textContent = 'Bowl again';
+});
+
+function bowl(now) {
+  if (start < 0) return;
+  const since = (now - start) / 1000, t = since - RUNUP;
+  const run = Math.min(since / RUNUP, 1);
+  bowler.root.position.z = 17 - 8.6 * run;
+  const stride = run < 1 ? Math.sin(since * 14) * .8 : 0;
+  bowler.legs.forEach((l, i) => l.rotation.x = i ? stride : -stride);
+  bowler.knees.forEach((k, i) => k.rotation.x = run < 1 ? Math.max(0, i ? -stride : stride) * 1.6 : 0);
+  bowler.arms[0].rotation.x = -stride;
+  bowler.elbows[0].rotation.x = run < 1 ? -1.3 : 0;
+  bowler.arms[1].rotation.x = -Math.PI * 2 * THREE.MathUtils.clamp((since - RUNUP + .35) / .5, 0, 1);
+  const swing = Math.sin(Math.PI * THREE.MathUtils.clamp((t - .6) / .7, 0, 1));
+  batter.arms.forEach(a => a.rotation.x = -.45 - 1.7 * swing);
+  if (t < 0) {
+    ball.position.set(.3, 2.2, bowler.root.position.z);
+    return;
+  }
+  if (t > 1.1 && !counted) { counted = true; wickets++; drawScore(); }
+  const k = Math.min(t / 1.1, 1);
+  // bounces once at two thirds of the way down the pitch
+  const y = k < .66 ? .25 + 2 * (1 - (k / .66) ** 2) : .25 + .7 * Math.sin((k - .66) / .34 * Math.PI / 2);
+  ball.position.set(0, y, 8 - 16.8 * k - Math.max(t - 1.1, 0) * 3);
+  ball.rotation.x = -t * 14;
+  const hit = Math.min(Math.max(t - 1.1, 0), 1);
+  if (hit) target.forEach((p, i) => {
+    const side = p.userData.home.x * 7 + (i - 2) * .15;
+    p.position.set(p.userData.home.x + side * hit, Math.max(.1, p.userData.home.y + 5 * hit - 6.5 * hit * hit), -8.8 - 2.5 * hit);
+    p.rotation.set(-hit * 4, 0, -side * hit * 3);
+  });
+}
+
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 2, type: THREE.HalfFloatType }));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .45, .5, .92));
+composer.addPass(new OutputPass());
+
+// pointer parallax
+const pointer = new THREE.Vector2(), drift = new THREE.Vector2();
+addEventListener('pointermove', e => still || pointer.set(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5));
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 68 : 45;
+  // shift the subject right of the text on wide screens, above it on narrow ones
+  camera.setViewOffset(w, h, w > 700 ? -w * .18 : 0, w > 700 ? 0 : h * .18, w, h);
+}
+addEventListener('resize', resize);
+resize();
+viewAt();
+camera.position.copy(pos);
+look.copy(aim);
+
+const born = performance.now();
+renderer.setAnimationLoop(now => {
+  // floodlights strike on one tower at a time
+  const t = still ? 9 : (now - born) / 1000;
+  lights.forEach((l, i) => l.intensity = THREE.MathUtils.clamp((t - .5 - i * .35) * 3, 0, 1) * .75);
+  const on = THREE.MathUtils.clamp((t - .5) / 1.5, 0, 1);
+  lamp.color.set('#10182c').lerp(color.set('#ffffff'), on);
+  // beams fade as the camera drops, so close-ups stay crisp
+  beam.opacity = .045 * on * THREE.MathUtils.clamp(camera.position.y / 25, .2, 1);
+
+  viewAt();
+  const ease = still ? 1 : .07;
+  camera.position.lerp(pos, ease);
+  look.lerp(aim, ease);
+  camera.lookAt(look);
+  if (!still && scrollY < innerHeight) camera.position.x += Math.sin(now / 4000) * .05;
+  bowl(now);
+  const since = start < 0 ? 0 : (now - start) / 1000 - RUNUP - 1.1;
+  if (!still) {
+    crowd(now, since > 0 && since < 3 ? 1 - since / 3 : 0);
+    fielders.forEach((f, i) => f.root.position.y = f.base + (since > 0 && since < 2.5 ? Math.abs(Math.sin(now / 120 + i)) * .5 : 0));
+    fielders.forEach((f, i) => f.arms.forEach((arm, j) => arm.rotation.z = since > 0 && since < 2.5 ? (j ? 2.6 : -2.6) : (j ? .15 : -.15) + Math.sin(now / 700 + i) * .05));
+    dust.rotation.y = now / 60000;
+    dust.position.y = Math.sin(now / 3000) * .6;
+  }
+  drift.lerp(pointer, .04);
+  camera.translateX(drift.x * 3);
+  camera.translateY(-drift.y * 2);
+  camera.lookAt(look);
+  composer.render();
+  camera.translateY(drift.y * 2);
+  camera.translateX(-drift.x * 3);
+});
+</script>
+</body>
+</html>
